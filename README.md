@@ -132,6 +132,7 @@ app.
 | `client/watchlistItemSection.vue` | Watchlist | A section on a title's detail and preview pages — see below. |
 | `client/watchlistPage.vue` | Watchlist | Whole pages at `/watchlist/p/{plugin}/{page}/{arg}`, declared as `extensions.watchlistPages`. |
 | `client/watchlistPersonSection.vue` | Watchlist | A section on the person page (the plugin that owns the `person` page draws it). |
+| `client/watchlistOverlay.vue` | Watchlist | Mounted once above the whole app, e.g. a video player. |
 | `client/shelfIndicator.vue`, `client/dexIndicator.vue` | Shelf, Dex | The same badge idea in the sibling apps. |
 
 ### `watchlistSurface` — a plugin-owned section of the Watchlist
@@ -193,6 +194,16 @@ comment at the top of `pluginSurfaces.js`.
 
 Open one from a plugin with `host.open({ type: 'page', plugin: 'my-plugin', page: 'credits', arg: '…' })`.
 All of them are gated on the plugin being enabled. `cast-and-crew` is the reference example (it owns the person page).
+
+### Watchlist server routes and players
+
+`local-media` is the reference example for all of these:
+
+- **`"watchlistRoutes": ["server/route.js"]`**: each file default-exports an express `Router`, mounted by the Watchlist
+  server at `/api/watchlist/x/{plugin}`. The router does its own auth (`../../../core/server/auth.js`).
+- **`"watchlistPlayer": true`**: the plugin plays titles inside the app. Its item section calls `host.offerPlay(fn)`,
+  and the title's poster then runs `fn` or asks, as chosen in Settings → Open on click.
+- **`"watchlistSettingsPage": "settings"`**: links one of the plugin's pages from Settings → Plugins.
 
 The current plugin API version is defined in
 `infra/plugin-runtime/constants.js`. See `infra/nucleus-docs/PLUGINS.md` for the
