@@ -51,7 +51,7 @@ test('playlists never carry the API key', () => {
 })
 
 test('the proxy lets through only stream files and numeric segment params', () => {
-  assert.ok(HLS_FILE.test('hls1/main/12.ts'))
-  for (const bad of ['../Items', 'hls1/main/../../x.ts', 'main.m3u8/x', 'hls1/main/a.ts']) assert.equal(HLS_FILE.test(bad), false)
+  for (const good of ['hls1/main/12.ts', 'hls1/main/-1.mp4', 'hls1/main/12.mp4']) assert.ok(HLS_FILE.test(good))
+  for (const bad of ['../Items', 'hls1/main/../../x.ts', 'main.m3u8/x', 'hls1/main/a.ts', 'hls1/main/-2.mp4']) assert.equal(HLS_FILE.test(bad), false)
   assert.equal(String(segmentParams({ runtimeTicks: '5', actualSegmentLengthTicks: '1&x=2', videoCodec: 'x' })), 'runtimeTicks=5')
 })

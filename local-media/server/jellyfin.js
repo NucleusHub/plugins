@@ -1,5 +1,5 @@
 import JellyfinConfig from './JellyfinConfig.js'
-import { DEVICE_PROFILE, findMatch, pathsOverlap, toEpisodes, toLibrary, transcodeQuery } from './logic.js'
+import { APPLE_PROFILE, DEVICE_PROFILE, findMatch, pathsOverlap, toEpisodes, toLibrary, transcodeQuery } from './logic.js'
 
 const TIMEOUT_MS = 10_000
 const LIBRARY_TTL_MS = 60_000
@@ -196,10 +196,10 @@ export async function overviewOf(config, id) {
 }
 
 // How to stream one file: as is when the device can play it, otherwise converted to HLS.
-export async function preparePlayback(config, id, profileId) {
+export async function preparePlayback(config, id, profileId, apple = false) {
   const deviceId = `watchlist-${profileId}`
   const info = await call(config, `/Items/${id}/PlaybackInfo`, {
-    method: 'POST', query: { userId: config.userId }, body: { DeviceProfile: DEVICE_PROFILE }, deviceId,
+    method: 'POST', query: { userId: config.userId }, body: { DeviceProfile: apple ? APPLE_PROFILE : DEVICE_PROFILE }, deviceId,
   })
   const source = info?.MediaSources?.[0]
   if (!source) throw new JellyfinError('not_playable')

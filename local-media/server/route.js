@@ -120,10 +120,10 @@ router.get('/titles/:id/poster', handle(async (req, res) => {
 router.post('/titles/:id/play', handle(async (req, res) => {
   const { config, title } = await getTitle(req.params.id)
   const episodes = await episodesOf(config, title)
-  const { season, episode } = req.body ?? {}
+  const { season, episode, player } = req.body ?? {}
   const file = episodes ? episodes.find((e) => e.season === season && e.episode === episode) : title
   if (!file) return res.status(404).json({ error: 'Not found' })
-  const { duration, ...claims } = await preparePlayback(config, file.id, req.profile.profileId)
+  const { duration, ...claims } = await preparePlayback(config, file.id, req.profile.profileId, player === 'apple')
   const token = jwt.sign(claims, await streamSecret(), { audience: AUDIENCE, expiresIn: STREAM_TTL, algorithm: 'HS256' })
   const path = claims.kind === 'file' ? 'file' : 'hls/master.m3u8'
   res.json({ url: `${BASE}/stream/${token}/${path}`, kind: claims.kind, duration })

@@ -55,7 +55,7 @@ Under `/api/watchlist/x/local-media`, with the usual Watchlist auth unless noted
 | GET `/titles/:id` | the same plus `overview` and `episodes: [{ season, episode, title, duration }]` (null for a movie) |
 | GET `/titles/:id/poster` | the image |
 | GET `/match?type&tmdbId&title&year` | `{ available, id, episodes }`: is this title on the server? |
-| POST `/titles/:id/play` | shows send `{ season, episode }`. `{ url, kind: file or hls, duration }`; `url` is signed and needs no auth |
+| POST `/titles/:id/play` | shows send `{ season, episode }`; `player: 'apple'` allows HEVC and Dolby audio. `{ url, kind: file or hls, duration }`; `url` is signed and needs no auth |
 | `/admin`, `/browse`, `/folders`, `/scan` | admin only: the connection and its folders |
 
 `hls.js` comes from the Watchlist client's `package.json`, since plugins have no dependencies of their own.

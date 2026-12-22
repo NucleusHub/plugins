@@ -63,7 +63,7 @@ export function pathsOverlap(a, b) {
   return x.every((seg, i) => seg === y[i])
 }
 
-export const HLS_FILE = /^(master\.m3u8|main\.m3u8|hls1\/main\/\d+\.ts)$/
+export const HLS_FILE = /^(master\.m3u8|main\.m3u8|hls1\/main\/(\d+\.ts|(-1|\d+)\.mp4))$/
 const SEGMENT_PARAMS = ['runtimeTicks', 'actualSegmentLengthTicks']
 
 export function segmentParams(query) {
@@ -108,5 +108,21 @@ export const DEVICE_PROFILE = {
     Type: 'Video', Codec: 'h264',
     Conditions: [{ Condition: 'LessThanEqual', Property: 'VideoBitDepth', Value: '8', IsRequired: false }],
   }],
+  SubtitleProfiles: [],
+}
+
+// Apple's own player also takes HEVC and Dolby audio, which spares a small server the heaviest conversions.
+export const APPLE_PROFILE = {
+  MaxStreamingBitrate: 120_000_000,
+  DirectPlayProfiles: [{ Type: 'Video', Container: 'mp4,m4v,mov', VideoCodec: 'h264,hevc', AudioCodec: 'aac,mp3,ac3,eac3' }],
+  TranscodingProfiles: [{
+    Type: 'Video', Container: 'mp4', Protocol: 'hls', VideoCodec: 'hevc,h264', AudioCodec: 'aac,ac3,eac3',
+    Context: 'Streaming', MaxAudioChannels: '6', MinSegments: 2, BreakOnNonKeyFrames: true,
+  }],
+  CodecProfiles: [
+    ...DEVICE_PROFILE.CodecProfiles,
+    // Apple refuses HEVC files tagged hev1; repackaging changes the tag.
+    { Type: 'Video', Codec: 'hevc', Conditions: [{ Condition: 'EqualsAny', Property: 'VideoCodecTag', Value: 'hvc1|dvh1', IsRequired: false }] },
+  ],
   SubtitleProfiles: [],
 }
