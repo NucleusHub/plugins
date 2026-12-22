@@ -1,0 +1,25 @@
+{
+  "id": "local-media",
+  "name": "Local Media",
+  "description": "Plays movies and shows from your own files. Connect a Jellyfin server and a Local tab lists everything on it, whether or not it's in your watchlist. Titles you have open here instead of on a streaming site, and your place and watched episodes are saved.",
+  "version": "1.0.0",
+  "apiVersion": "0.1.0",
+  "target": "watchlist",
+  "crossApp": false,
+  "author": "Nucleus",
+  "dependencies": {
+    "apps": { "watchlist": ">=0.11.0" }
+  },
+  "extensions": {
+    "watchlistSurface": {
+      "path": "local",
+      "label": "watchlist.local.tab",
+      "placements": ["tab"],
+      "defaultPlacement": "tab"
+    },
+    "watchlistPages": ["title", "settings"],
+    "watchlistSettingsPage": "settings",
+    "watchlistPlayer": true,
+    "watchlistRoutes": ["server/route.js"]
+  }
+}
