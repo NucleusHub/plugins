@@ -68,8 +68,6 @@ struct NewsView: View {
                 articles.compactMap { a in interests.reason(for: a).map { MatchedArticle(article: a, reason: $0) } }
             }.value
         }
-        // On Everything a swipe right goes back to For you, so the page-wide back swipe steps aside.
-        .background { BackSwipe(enabled: tab == .forYou).frame(width: 0, height: 0) }
     }
 
     @ViewBuilder
@@ -194,36 +192,6 @@ struct PersonNewsView: View {
             }
         }
         .task { await model.refresh() }
-    }
-}
-
-/// Turns the navigation controller's swipe-back-from-anywhere on or off; the edge swipe always stays.
-private struct BackSwipe: UIViewControllerRepresentable {
-    let enabled: Bool
-
-    func makeUIViewController(context: Context) -> Controller { Controller() }
-
-    func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.enabled = enabled
-        controller.apply()
-    }
-
-    final class Controller: UIViewController {
-        var enabled = true
-
-        override func viewDidAppear(_ animated: Bool) {
-            super.viewDidAppear(animated)
-            apply()
-        }
-
-        override func viewWillDisappear(_ animated: Bool) {
-            super.viewWillDisappear(animated)
-            if #available(iOS 26, *) { navigationController?.interactiveContentPopGestureRecognizer?.isEnabled = true }
-        }
-
-        func apply() {
-            if #available(iOS 26, *) { navigationController?.interactiveContentPopGestureRecognizer?.isEnabled = enabled }
-        }
     }
 }
 
