@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, watch } from 'vue'
+import { computed, onActivated, onMounted, watch } from 'vue'
 import SuggestionCard from './SuggestionCard.vue'
 import { state, refresh, remove, fingerprint } from './feed.js'
 
@@ -27,6 +27,8 @@ const rows = computed(() => {
 
 const reload = (force = false) => refresh(props.host, force)
 onMounted(() => reload())
+// The tab stays alive between visits; this only fetches when the picks are old.
+onActivated(() => reload())
 // Interested presses, strength edits and follows change what's suggested.
 watch(() => fingerprint(props.host.movieDNA), () => reload())
 

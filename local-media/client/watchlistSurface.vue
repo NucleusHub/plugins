@@ -1,6 +1,6 @@
 <script setup>
 // Every title on the server, in the watchlist or not.
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onActivated, onMounted } from 'vue'
 import { useI18n } from '@core/useI18n.js'
 import { useAuth } from '@core/auth/useAuth.js'
 import TitleCard from './TitleCard.vue'
@@ -21,14 +21,18 @@ const isAdmin = computed(() => profile.value?.role === 'admin')
 const titles = ref(null)
 const problem = ref('')
 async function load() {
-  problem.value = ''
   try {
     titles.value = await getTitles()
+    problem.value = ''
   } catch (err) {
-    problem.value = err.code === 'not_configured' ? 'setup' : 'failed'
+    // A failed refresh keeps the titles already on screen.
+    if (err.code === 'not_configured') problem.value = 'setup'
+    else if (!titles.value) problem.value = 'failed'
   }
 }
 onMounted(load)
+// Coming back to the tab refreshes it quietly.
+onActivated(() => { if (titles.value || problem.value) load() })
 
 const type = ref('all')
 const sort = ref('title')

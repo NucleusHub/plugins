@@ -3,7 +3,7 @@
 A Watchlist plugin that plays titles from your own files. Jellyfin scans the folders and converts what a browser can't
 play. The Watchlist server passes the video through, so clients never see Jellyfin or its API key.
 
-- A **Local** tab lists everything on the server, in the watchlist or not.
+- A **Library** tab lists everything on the server, in the watchlist or not.
 - A title's page plays its file, and its poster opens it (or asks, see Settings → Open on click).
 - Progress is saved on watchlist titles. Anything else plays without saving a place.
 
@@ -17,7 +17,7 @@ play. The Watchlist server passes the video through, so clients never see Jellyf
    ```
 
 2. Finish its setup page (no libraries needed), then create a key in Dashboard → API Keys.
-3. As an admin, open Watchlist → Local → Manage (or Settings → Plugins → Local Media), enter the address and key, and add the folders.
+3. As an admin, open Watchlist → Library → Manage (or Settings → Plugins → Local Media), enter the address and key, and add the folders.
    `localhost` there means the Watchlist container; use the machine's LAN address.
 
 ## Folder layout
