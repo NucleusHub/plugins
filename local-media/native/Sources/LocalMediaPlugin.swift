@@ -21,7 +21,7 @@ public struct LocalMediaPlugin: Plugin {
 }
 
 struct LocalTab: PluginTab {
-    var title: String { "Local" }
+    var title: String { "Library" }
 
     @MainActor
     func view(host: any WatchlistHost) -> AnyView { AnyView(LocalTabView(host: host)) }
