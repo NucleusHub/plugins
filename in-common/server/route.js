@@ -4,7 +4,7 @@ import Profile from '../../../models/Profile.js'
 import Group from '../../../models/Group.js'
 import { requireAuth, requireAdmin } from '../../../middleware/auth.js'
 import InCommonConfig from './InCommonConfig.js'
-import { watchlistKeys, bookKeys, cardKeys } from './match.js'
+import { watchlistRowKeys, watchlistQueryKeys, bookKeys, cardKeys } from './match.js'
 
 const router = Router()
 
@@ -123,13 +123,13 @@ router.post('/watchlist', requireAuth, async (req, res) => {
     const index = new Map()
     for (const r of rows) {
       const pid = String(r.profileId)
-      for (const k of watchlistKeys(r)) {
+      for (const k of watchlistRowKeys(r)) {
         if (!index.has(k)) index.set(k, new Set())
         index.get(k).add(pid)
       }
     }
 
-    const matches = await resolveMatches(items, (it) => watchlistKeys(it), index)
+    const matches = await resolveMatches(items, watchlistQueryKeys, index)
     res.json({ matches })
   } catch (e) {
     console.error('[in-common] route error:', e)

@@ -37,10 +37,12 @@ const BUILTIN_PRESETS = [
 
 export default async function migrate() {
   for (const p of BUILTIN_PRESETS) {
-    const exists = await MaintenancePreset.findOne({ key: p.key })
-    if (!exists) {
-      await MaintenancePreset.create({ ...p, builtin: true, level: 'warning' })
-      console.log(`[maintenance] preset '${p.key}' seeded`)
-    }
+    // One upsert, not check-then-create: blue/green runs this on two servers at once.
+    const { upsertedCount } = await MaintenancePreset.updateOne(
+      { key: p.key },
+      { $setOnInsert: { ...p, builtin: true, level: 'warning' } },
+      { upsert: true },
+    )
+    if (upsertedCount) console.log(`[maintenance] preset '${p.key}' seeded`)
   }
 }

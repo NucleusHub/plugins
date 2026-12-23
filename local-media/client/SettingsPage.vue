@@ -27,9 +27,11 @@ const serverLine = computed(() => {
 })
 
 let timer = null
+let gone = false
 function show(next) {
   status.value = next
   clearTimeout(timer)
+  if (gone) return
   if (next.scanning) timer = setTimeout(() => getStatus().then(show).catch(() => {}), SCAN_POLL_MS)
 }
 
@@ -68,7 +70,10 @@ onMounted(async () => {
   url.value = status.value.url ?? ''
   if (online.value) browse('')
 })
-onBeforeUnmount(() => clearTimeout(timer))
+onBeforeUnmount(() => {
+  gone = true
+  clearTimeout(timer)
+})
 </script>
 
 <template>

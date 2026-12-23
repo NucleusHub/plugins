@@ -13,13 +13,23 @@ export function normIsbn(s) {
   return v.length >= 10 ? v : ''
 }
 
-export function watchlistKeys(item) {
-  const keys = []
+// Movie and show ids overlap at TMDb, and two different ids are two titles even with one name:
+// the name only counts when one side has no id.
+function watchlistParts(item) {
+  const type = String(item?.type ?? '').toLowerCase()
   const id = item?.tmdbId
-  if (id != null && id !== '') keys.push(`tmdb:${id}`)
   const t = norm(item?.title)
-  if (t) keys.push(`ta:${t}|${String(item?.type ?? '').toLowerCase()}`)
-  return keys
+  return { tmdb: id != null && id !== '' ? `tmdb:${type}:${id}` : null, name: t ? `${t}|${type}` : null }
+}
+
+export function watchlistRowKeys(row) {
+  const { tmdb, name } = watchlistParts(row)
+  return [tmdb, name && `ta:${name}`, name && !tmdb && `noid:${name}`].filter(Boolean)
+}
+
+export function watchlistQueryKeys(item) {
+  const { tmdb, name } = watchlistParts(item)
+  return [tmdb, name && `${tmdb ? 'noid' : 'ta'}:${name}`].filter(Boolean)
 }
 
 export function cardKeys(item) {

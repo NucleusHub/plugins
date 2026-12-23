@@ -1,4 +1,6 @@
 const BATCH_MS = 40
+// The server reads no more than this from one request.
+const MAX_ITEMS = 500
 
 const buckets = new Map()
 
@@ -18,8 +20,9 @@ function schedule(b) {
 
 async function flush(b) {
   b.timer = null
-  const batch = b.pending.splice(0)
+  const batch = b.pending.splice(0, MAX_ITEMS)
   if (!batch.length) return
+  if (b.pending.length) schedule(b)
 
   const resolversByKey = new Map()
   const itemByKey = new Map()
@@ -29,7 +32,7 @@ async function flush(b) {
     if (!itemByKey.has(item.key)) itemByKey.set(item.key, item)
   }
 
-  let matches = {}
+  let matches = null
   try {
     const res = await fetch(`/api/auth/in-common/${b.app}`, {
       method: 'POST',
@@ -42,8 +45,9 @@ async function flush(b) {
   }
 
   for (const [key, resolvers] of resolversByKey) {
-    const profiles = matches[key] ?? []
-    b.cache.set(key, profiles)
+    const profiles = matches?.[key] ?? []
+    // A failed request isn't an answer; ask again next time.
+    if (matches) b.cache.set(key, profiles)
     resolvers.forEach((r) => r(profiles))
   }
 }
