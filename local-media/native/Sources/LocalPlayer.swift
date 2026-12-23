@@ -60,6 +60,8 @@ final class LocalPlayer {
 
     private func load(_ wanted: LocalEpisode?) {
         guard let host else { return }
+        // The finished file must not be saved or counted as whatever loads next (a whole show, with no episode yet).
+        controller?.player?.replaceCurrentItem(with: nil)
         counted = false
         episode = nil
         duration = 0

@@ -20,19 +20,27 @@ final class Recorder {
     /// It stopped itself at the 30-minute limit; another `record()` would start over.
     private(set) var atLimit = false
 
+    static let settings: [String: Any] = [
+        AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1,
+        AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
+        // 30 minutes has to fit the app's 25 MB attachment limit.
+        AVEncoderBitRateKey: 64_000,
+    ]
+
+    /// The recorder stops at the limit, but also when a call or Siri interrupts it.
+    static func reachedLimit(_ elapsed: TimeInterval) -> Bool { elapsed >= AudioMath.maxDuration - 1 }
+
     var hasAudio: Bool { elapsed > 0.3 && (state == .paused || state == .recording || state == .finished) }
 
     func start() async {
         guard await AVAudioApplication.requestRecordPermission() else { state = .denied; return }
+        // A memo still playing would be recorded, and its end would cut the recording off.
+        Playback.stopCurrent()
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
             try session.setActive(true)
-            let settings: [String: Any] = [
-                AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1,
-                AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
-            ]
-            let recorder = try AVAudioRecorder(url: url, settings: settings)
+            let recorder = try AVAudioRecorder(url: url, settings: Self.settings)
             recorder.isMeteringEnabled = true
             guard recorder.record(forDuration: AudioMath.maxDuration) else { state = .failed; return }
             self.recorder = recorder
@@ -49,6 +57,8 @@ final class Recorder {
     }
 
     func resume() {
+        // An interruption leaves the session inactive.
+        try? AVAudioSession.sharedInstance().setActive(true)
         guard !atLimit, recorder?.record() == true else { return }
         state = .recording
         tick()
@@ -63,6 +73,11 @@ final class Recorder {
         return try? Data(contentsOf: url)
     }
 
+    /// Once the bytes are safely in the note.
+    func removeFile() {
+        try? FileManager.default.removeItem(at: url)
+    }
+
     func discard() {
         recorder?.stop()
         recorder?.deleteRecording()
@@ -71,6 +86,8 @@ final class Recorder {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         state = .idle
         elapsed = 0
+        atLimit = false
+        levels = Array(repeating: 0, count: Self.levelCount)
     }
 
     private func tick() {
@@ -80,15 +97,21 @@ final class Recorder {
                 try? await Task.sleep(for: .milliseconds(60))
                 guard let self, let recorder = self.recorder else { return }
                 if !recorder.isRecording {
-                    // `record(forDuration:)` ran out: 30 minutes.
                     if self.state == .recording {
-                        self.atLimit = true
+                        self.atLimit = Self.reachedLimit(self.elapsed)
                         self.state = .paused
                     }
                     return
                 }
                 recorder.updateMeters()
                 self.elapsed = recorder.currentTime
+                // Resuming with `record()` may drop the duration set at the start.
+                if self.elapsed >= AudioMath.maxDuration {
+                    recorder.pause()
+                    self.atLimit = true
+                    self.state = .paused
+                    return
+                }
                 self.levels.removeFirst()
                 self.levels.append(AudioMath.level(decibels: recorder.averagePower(forChannel: 0)))
             }

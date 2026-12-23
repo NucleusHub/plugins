@@ -87,6 +87,17 @@ final class SketchFlowTests: XCTestCase {
         XCTAssertEqual(PendingSketches.shared.images[imageID]?.kind, .drawing)
     }
 
+    func testAFailedInsertKeepsTheSheetOpen() async {
+        let current = note("n", title: "Ideas")
+        let host = FakeHost(notes: [current])
+        host.failsAttachments = true
+        var dismissed = false
+        let context = InsertContext(note: current, host: host, insert: { _ in }, append: { _ in }, dismiss: { dismissed = true })
+        let added = await SketchInsertAction().insert(sampleDrawing(), .light, context)
+        XCTAssertFalse(added)
+        XCTAssertFalse(dismissed)
+    }
+
     func testHiddenNotesKeepOnlyTheImage() async throws {
         let current = note("h", title: "Secret", hidden: true)
         let host = FakeHost(notes: [current])

@@ -132,11 +132,11 @@ final class Achievements {
     /// Re-checks a moment after the tasks change.
     func update(host: any TodoHost) {
         let quietly = !primed
-        primed = true
         pending?.cancel()
         pending = Task { [weak host] in
             try? await Task.sleep(for: .milliseconds(quietly ? 0 : 700))
             guard !Task.isCancelled, let host else { return }
+            primed = true
             facts = Achievement.Facts(tasks: host.tasks, stats: host.stats, lists: host.listCount, perfectDays: perfectDays)
             var fresh: [Achievement] = []
             for a in Achievement.available(host) where unlocked[a.id] == nil && a.progress(facts) >= a.target {

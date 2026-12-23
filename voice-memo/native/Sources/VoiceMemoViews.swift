@@ -28,11 +28,13 @@ struct WaveformBars: View {
 
 /// The recorder: time, a live waveform, record/pause, discard and done.
 struct RecorderSheet: View {
-    let onDone: (Data) async -> Void
+    /// False when the recording couldn't be added; the sheet then keeps it.
+    let onDone: (Data) async -> Bool
     let onCancel: () -> Void
     @State var recorder = Recorder()
     @State private var confirmDiscard = false
     @State private var saving = false
+    @State private var saveFailed = false
 
     var body: some View {
         NucleusSheetPage("Voice memo", confirmTitle: "Done", canConfirm: recorder.hasAudio && !saving,
@@ -45,9 +47,9 @@ struct RecorderSheet: View {
                 WaveformBars(levels: recorder.levels, tint: recorder.state == .recording ? Nucleus.danger : Nucleus.secondaryText)
                     .frame(height: 90)
                     .padding(.horizontal, 8)
-                Text(status)
+                Text(saveFailed ? "Couldn't add the recording. Try again." : status)
                     .font(.system(size: 15))
-                    .foregroundStyle(recorder.state == .denied || recorder.state == .failed ? Nucleus.danger : Nucleus.secondaryText)
+                    .foregroundStyle(saveFailed || recorder.state == .denied || recorder.state == .failed ? Nucleus.danger : Nucleus.secondaryText)
                     .multilineTextAlignment(.center)
                 HStack(spacing: 40) {
                     GlassCircleButton("trash", size: 52, tint: Nucleus.danger) { confirmDiscard = true }
@@ -115,7 +117,15 @@ struct RecorderSheet: View {
     private func done() {
         guard let data = recorder.finish() else { return }
         saving = true
-        Task { await onDone(data) }
+        saveFailed = false
+        Task {
+            if await onDone(data) {
+                recorder.removeFile()
+            } else {
+                saving = false
+                saveFailed = true
+            }
+        }
     }
 }
 

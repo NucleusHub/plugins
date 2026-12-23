@@ -38,7 +38,8 @@ public final class LedgerStore {
     public func record(_ notes: [PluginNote], now: Date = Date(), days: Days = Days()) {
         // Hidden notes stay out of the ledger, like everywhere else outside the vault.
         let counts = Dictionary(notes.filter { !$0.hidden }.map { ($0.id, $0.body.wordCount) }, uniquingKeysWith: max)
-        ledger.record(counts, day: days.key(now))
+        let today = days.key(now)
+        ledger.record(counts, day: today, older: Set(notes.filter { days.key($0.createdAt) != today }.map(\.id)))
         save()
     }
 

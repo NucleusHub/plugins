@@ -105,15 +105,17 @@ struct CanvasView: UIViewRepresentable {
 struct SketchSheet: View {
     let initial: PKDrawing?
     let initialPaper: Paper
-    let onDone: (PKDrawing, Paper) async -> Void
+    /// False when the sketch couldn't be saved; the sheet then keeps the drawing.
+    let onDone: (PKDrawing, Paper) async -> Bool
     let onCancel: () -> Void
     @State private var canvas = PKCanvasView()
     @State private var paper: Paper
     @State private var isEmpty = true
     @State private var revision = 0
     @State private var saving = false
+    @State private var saveFailed = false
 
-    init(initial: PKDrawing? = nil, paper: Paper = .light, onDone: @escaping (PKDrawing, Paper) async -> Void, onCancel: @escaping () -> Void) {
+    init(initial: PKDrawing? = nil, paper: Paper = .light, onDone: @escaping (PKDrawing, Paper) async -> Bool, onCancel: @escaping () -> Void) {
         self.initial = initial
         initialPaper = paper
         self.onDone = onDone
@@ -142,6 +144,7 @@ struct SketchSheet: View {
         }
         .environment(\.colorScheme, paper == .dark ? .dark : .light)
         .interactiveDismissDisabled(!isEmpty)
+        .alert("Couldn't save the sketch. Try again.", isPresented: $saveFailed) {}
         .onAppear {
             if let initial { canvas.drawing = initial }
             isEmpty = canvas.drawing.strokes.isEmpty
@@ -177,7 +180,12 @@ struct SketchSheet: View {
             Spacer()
             Button("Done") {
                 saving = true
-                Task { await onDone(canvas.drawing, paper) }
+                Task {
+                    if await !onDone(canvas.drawing, paper) {
+                        saving = false
+                        saveFailed = true
+                    }
+                }
             }
             .font(.system(size: 15, weight: .semibold))
             .foregroundStyle(.white)

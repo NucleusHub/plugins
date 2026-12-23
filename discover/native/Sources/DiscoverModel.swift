@@ -49,6 +49,8 @@ final class DiscoverModel {
         do {
             let genres = try await loadGenres(host)
             let next = await build(host, taste: taste, genres: genres)
+            // Lists that fail come back empty, so nothing at all means TMDb wasn't reached.
+            guard !next.isEmpty else { failed = feed.isEmpty; return }
             feed = next
             // Loaded ahead of a tap, so the first trailer starts at once.
             if let first = next.trailers.first { host.prepareTrailer(first.key) }

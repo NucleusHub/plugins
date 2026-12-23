@@ -30,16 +30,20 @@ struct RecordAction: InsertAction {
         AnyView(RecorderSheet(onDone: { data in await insert(data, context) }, onCancel: context.dismiss))
     }
 
-    @MainActor
-    func insert(_ data: Data, _ context: InsertContext) async {
-        let name = "Voice memo \(Date.now.formatted(.iso8601.year().month().day().dateSeparator(.dash))).m4a"
+    @discardableResult @MainActor
+    func insert(_ data: Data, _ context: InsertContext) async -> Bool {
+        let day = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day().dateSeparator(.dash))
+        let name = "Voice memo \(day).m4a"
         do {
             let attachment = try await context.insertAttachment(data: data, name: name, contentType: "audio/mp4", kind: .audio)
             PendingMemos.shared.attachments[attachment.id] = attachment
         } catch {
+            // Stays open: dismissing would lose the only copy of the recording.
             context.host.show(String(localized: "Couldn't add the recording. Try again."), icon: "exclamationmark.triangle.fill")
+            return false
         }
         context.dismiss()
+        return true
     }
 }
 

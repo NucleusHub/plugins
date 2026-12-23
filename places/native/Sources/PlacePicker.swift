@@ -130,22 +130,25 @@ struct PlacePicker: View {
             let coord = item.placemark.coordinate
             withAnimation(NucleusMotion.ease) {
                 place = TaskLocation(name: item.name ?? completion.title, address: completion.subtitle, latitude: coord.latitude,
-                                     longitude: coord.longitude, radius: place?.radius ?? 150, trigger: place?.trigger ?? .arrive)
+                                     longitude: coord.longitude, radius: place?.radius ?? 150, trigger: place?.trigger ?? .arrive,
+                                     remind: place?.remind ?? true)
                 camera = .region(MKCoordinateRegion(center: coord, latitudinalMeters: 1200, longitudinalMeters: 1200))
             }
             search.query = ""
         }
     }
 
-    private func move(to coord: CLLocationCoordinate2D) {
+    private func move(to coord: CLLocationCoordinate2D, keepingName: Bool = true) {
         searching = false
-        let keepName = place?.name
+        let keepName = keepingName ? place?.name : nil
         withAnimation(NucleusMotion.quick) {
             place = TaskLocation(name: keepName ?? String(localized: "Pinned place"), latitude: coord.latitude, longitude: coord.longitude,
-                                 radius: place?.radius ?? 150, trigger: place?.trigger ?? .arrive)
+                                 radius: place?.radius ?? 150, trigger: place?.trigger ?? .arrive, remind: place?.remind ?? true)
         }
         Task {
             if let mark = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: coord.latitude, longitude: coord.longitude)).first {
+                // The pin may have moved on while this was looked up.
+                guard place?.latitude == coord.latitude, place?.longitude == coord.longitude else { return }
                 place?.address = [mark.thoroughfare, mark.subThoroughfare, mark.locality].compactMap { $0 }.joined(separator: " ")
                 if keepName == nil { place?.name = mark.name ?? place?.name ?? "" }
             }
@@ -161,8 +164,7 @@ struct PlacePicker: View {
             withAnimation(NucleusMotion.ease) {
                 camera = .region(MKCoordinateRegion(center: here.coordinate, latitudinalMeters: 1200, longitudinalMeters: 1200))
             }
-            place = nil
-            move(to: here.coordinate)
+            move(to: here.coordinate, keepingName: false)
             search.query = ""
         }
     }

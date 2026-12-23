@@ -41,7 +41,7 @@ enum Scanner {
 
 /// VisionKit's document camera.
 struct DocumentCamera: UIViewControllerRepresentable {
-    let onFinish: ([UIImage]) -> Void
+    let onFinish: (VNDocumentCameraScan) -> Void
     let onCancel: () -> Void
 
     func makeUIViewController(context: Context) -> VNDocumentCameraViewController {
@@ -55,16 +55,16 @@ struct DocumentCamera: UIViewControllerRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish, onCancel: onCancel) }
 
     final class Coordinator: NSObject, VNDocumentCameraViewControllerDelegate {
-        let onFinish: ([UIImage]) -> Void
+        let onFinish: (VNDocumentCameraScan) -> Void
         let onCancel: () -> Void
 
-        init(onFinish: @escaping ([UIImage]) -> Void, onCancel: @escaping () -> Void) {
+        init(onFinish: @escaping (VNDocumentCameraScan) -> Void, onCancel: @escaping () -> Void) {
             self.onFinish = onFinish
             self.onCancel = onCancel
         }
 
         func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
-            onFinish((0..<scan.pageCount).map { scan.imageOfPage(at: $0) })
+            onFinish(scan)
         }
 
         func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) { onCancel() }
@@ -84,20 +84,23 @@ struct ScanSheet: View {
             if let progress {
                 ReadingText(done: progress.done, total: progress.total)
             } else {
-                DocumentCamera(onFinish: { images in Task { await process(images) } }, onCancel: onCancel)
+                DocumentCamera(onFinish: { scan in Task { await process(scan) } }, onCancel: onCancel)
                     .ignoresSafeArea()
             }
         }
         .interactiveDismissDisabled(progress != nil)
     }
 
-    private func process(_ images: [UIImage]) async {
-        guard !images.isEmpty else { return onCancel() }
-        progress = (0, images.count)
+    private func process(_ scan: VNDocumentCameraScan) async {
+        let count = scan.pageCount
+        guard count > 0 else { return onCancel() }
+        progress = (0, count)
         var pages: [ScannedPage] = []
-        for image in images {
+        // One full-size page in memory at a time: a long scan of them all gets the app killed.
+        for index in 0..<count {
+            let image = autoreleasepool { scan.imageOfPage(at: index) }
             if let page = await Scanner.prepare(image) { pages.append(page) }
-            progress = (pages.count, images.count)
+            progress = (index + 1, count)
         }
         await onPages(pages)
     }

@@ -7,6 +7,12 @@ import Speech
 @MainActor @Observable
 final class Playback {
     @ObservationIgnored private static weak var playing: Playback?
+    /// Off hands the speaker back, so music that a memo interrupted goes on. Tests replace it.
+    static var activate: (Bool) -> Void = { on in
+        let session = AVAudioSession.sharedInstance()
+        if on { try? session.setCategory(.playback, mode: .spokenAudio) }
+        try? session.setActive(on, options: on ? [] : .notifyOthersOnDeactivation)
+    }
 
     private(set) var isPlaying = false
     private(set) var currentTime: TimeInterval = 0
@@ -32,12 +38,12 @@ final class Playback {
             player.pause()
             isPlaying = false
             ticker?.cancel()
+            Playback.activate(false)
             return
         }
-        if Playback.playing !== self { Playback.playing?.stopForOther() }
+        if Playback.playing !== self { Playback.stopCurrent() }
         Playback.playing = self
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
-        try? AVAudioSession.sharedInstance().setActive(true)
+        Playback.activate(true)
         if player.currentTime >= player.duration - 0.05 { player.currentTime = 0 }
         player.rate = rate
         player.play()
@@ -62,18 +68,28 @@ final class Playback {
         ticker?.cancel()
     }
 
-    private func stopForOther() { stop() }
+    /// Before another memo or a recording starts. The session stays on for whatever comes next.
+    static func stopCurrent() {
+        playing?.stop()
+        playing = nil
+    }
 
     private func tick() {
         ticker?.cancel()
         ticker = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
-                guard let self, let player = self.player else { return }
+                guard !Task.isCancelled else { return }
+                guard let self, let player = self.player else {
+                    // The note was closed while it played.
+                    if Playback.playing == nil { Playback.activate(false) }
+                    return
+                }
                 self.currentTime = player.currentTime
                 if !player.isPlaying {
                     self.isPlaying = false
                     if player.currentTime == 0 { self.currentTime = self.duration }
+                    Playback.activate(false)
                     return
                 }
             }

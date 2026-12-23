@@ -5,16 +5,24 @@ import SwiftUI
 /// The Notes page card: today's note, this week's days with a daily note, and the streak.
 struct DailyHomeCard: View {
     let host: any NotesHost
-    var now: Date = Date()
+    /// Read at each use: the card can outlive the day it was drawn on.
+    var clock: () -> Date = Date.init
     var math = DayMath()
+    @State private var dayChanges = 0
+
+    func openToday() {
+        DailyNotes.openToday(host: host, now: clock(), math: math)
+    }
 
     var body: some View {
+        let _ = dayChanges
+        let now = clock()
         let days = DailyNotes.days(in: host.notes)
         let today = DailyNotes.note(for: math.key(for: now), in: host.notes)
         let streak = math.streak(days: days, today: now)
         Button {
             Haptics.tap()
-            DailyNotes.openToday(host: host, now: now, math: math)
+            openToday()
         } label: {
             VStack(spacing: 14) {
                 HStack(spacing: 12) {
@@ -43,6 +51,7 @@ struct DailyHomeCard: View {
             .contentShape(RoundedRectangle(cornerRadius: NucleusRadius.card, style: .continuous))
         }
         .buttonStyle(NucleusPressStyle(scale: 0.98))
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in dayChanges += 1 }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Today's note"))
         .accessibilityValue(Text(streak == 1 ? "1 day streak" : "\(streak) day streak"))
@@ -50,7 +59,7 @@ struct DailyHomeCard: View {
     }
 
     private func subtitle(_ today: PluginNote?) -> Text {
-        let date = now.formatted(.dateTime.weekday(.wide).month(.wide).day())
+        let date = clock().formatted(.dateTime.weekday(.wide).month(.wide).day())
         guard let today else { return Text("\(date) · Tap to start") }
         let words = today.body.wordCount
         return Text("\(date) · \(words == 1 ? String(localized: "1 word") : String(localized: "\(words) words"))")

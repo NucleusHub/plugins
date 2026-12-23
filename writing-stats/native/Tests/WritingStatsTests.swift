@@ -105,6 +105,21 @@ final class WritingStatsTests: XCTestCase {
         XCTAssertEqual(s.streak, 3) // edited the 9th and 8th, words on the 7th, nothing on the 6th
     }
 
+    func testOldNotesArrivingLaterAreNotWrittenToday() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ledger-\(UUID().uuidString).json")
+        let store = LedgerStore(fileURL: url)
+        defer { store.reset() }
+        let now = at("2026-10-09T12:00:00Z")
+        // Primed before the first sync brought anything.
+        store.record([], now: now, days: days())
+        let old = note("old", text: words(500), created: at("2026-09-01T12:00:00Z"))
+        let fresh = note("fresh", text: words(7), created: at("2026-10-09T09:00:00Z"))
+        store.record([old, fresh], now: now, days: days())
+        XCTAssertEqual(store.ledger.days, ["2026-10-09": 7])
+        store.record([note("old", text: words(503), created: old.createdAt), fresh], now: now, days: days())
+        XCTAssertEqual(store.ledger.days, ["2026-10-09": 10])
+    }
+
     func testDebouncedUpdatesRecordOnce() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("ledger-\(UUID().uuidString).json")
         let store = LedgerStore(fileURL: url)

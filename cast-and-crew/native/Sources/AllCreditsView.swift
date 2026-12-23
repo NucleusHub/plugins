@@ -12,6 +12,7 @@ struct AllCreditsView: View {
     let host: any WatchlistHost
     @State private var credits: PluginCredits?
     @State private var tab: Tab = .cast
+    @State private var failed = false
 
     var body: some View {
         NucleusPage(title.isEmpty ? "Cast & crew" : LocalizedStringKey(title)) {
@@ -30,11 +31,18 @@ struct AllCreditsView: View {
                         }
                     }
                 }
+            } else if failed {
+                NucleusEmptyState("person.2.slash", title: "Couldn't load this title",
+                                  message: "Check your connection and TMDb key.")
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 60)
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 120)
             }
         }
-        .task(id: tmdbID) { credits = try? await host.credits(kind, tmdbID: tmdbID) }
+        .task(id: tmdbID) {
+            do { credits = try await host.credits(kind, tmdbID: tmdbID) } catch { failed = !Task.isCancelled }
+        }
     }
 
     private func row(_ credit: PluginCredit) -> some View {

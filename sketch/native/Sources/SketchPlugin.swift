@@ -45,12 +45,13 @@ struct SketchInsertAction: InsertAction {
         AnyView(SketchSheet(onDone: { drawing, paper in await insert(drawing, paper, context) }, onCancel: context.dismiss))
     }
 
-    @MainActor
-    func insert(_ drawing: PKDrawing, _ paper: Paper, _ context: InsertContext) async {
+    @discardableResult @MainActor
+    func insert(_ drawing: PKDrawing, _ paper: Paper, _ context: InsertContext) async -> Bool {
         let host = context.host
         do {
             guard let (png, link) = try await SketchStore.save(drawing, paper: paper, hidden: context.note.hidden, host: host) else {
-                return context.dismiss()
+                context.dismiss()
+                return true
             }
             let image = try await context.insertAttachment(data: png, name: "Sketch.png", contentType: "image/png", kind: .drawing)
             PendingSketches.shared.images[image.id] = image
@@ -60,9 +61,12 @@ struct SketchInsertAction: InsertAction {
             all[image.id] = link
             host.setPluginData(noteID: context.note.id, pluginID: SketchPlugin.pluginID, value: SketchLink.encodeAll(all))
         } catch {
+            // Stays open: dismissing would lose the drawing.
             host.show(String(localized: "Couldn't add the sketch. Try again."), icon: "exclamationmark.triangle.fill")
+            return false
         }
         context.dismiss()
+        return true
     }
 }
 
@@ -139,11 +143,11 @@ struct SketchesSection: View {
     }
 
     /// A new image (and drawing) where the old one was; the old files go once nothing references them.
-    private func replace(_ oldID: String, _ drawing: PKDrawing, _ paper: Paper) async {
+    private func replace(_ oldID: String, _ drawing: PKDrawing, _ paper: Paper) async -> Bool {
         do {
             guard let (png, link) = try await SketchStore.save(drawing, paper: paper, hidden: note.hidden, host: host) else {
                 editing = nil
-                return
+                return true
             }
             let image = try await host.addAttachment(data: png, name: "Sketch.png", contentType: "image/png", kind: .drawing)
             PendingSketches.shared.images[image.id] = image
@@ -152,8 +156,10 @@ struct SketchesSection: View {
             value = SketchLink.updating(value, body: body, [oldID: nil, image.id: link])
         } catch {
             host.show(String(localized: "Couldn't save the sketch. Try again."), icon: "exclamationmark.triangle.fill")
+            return false
         }
         editing = nil
+        return true
     }
 }
 
@@ -206,7 +212,7 @@ struct SketchRow: View {
         .padding(.vertical, 12)
         .task(id: image.id) {
             guard let data = try? await host.attachmentData(image) else { return }
-            thumbnail = UIImage(data: data)?.preparingThumbnail(of: CGSize(width: 216, height: 168))
+            thumbnail = await Task.detached { UIImage(data: data)?.preparingThumbnail(of: CGSize(width: 216, height: 168)) }.value
         }
     }
 }

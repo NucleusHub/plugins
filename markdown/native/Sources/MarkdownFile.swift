@@ -73,6 +73,11 @@ public enum MarkdownFile {
         let lines = text.components(separatedBy: "\n")
         guard lines.first?.trimmingCharacters(in: .whitespaces) == "---",
               let end = lines.dropFirst().firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "---" }) else { return nil }
+        // Text between two dividers isn't front matter: YAML opens with a key and holds only keys, lists and comments.
+        let isKey = { (line: String) in line.range(of: #"^[^\s#:-][^:]*:(\s|$)"#, options: .regularExpression) != nil }
+        let block = lines[1..<end]
+        guard block.first.map(isKey) ?? true,
+              block.allSatisfy({ isKey($0) || $0.trimmingCharacters(in: .whitespaces).isEmpty || " \t-#".contains($0.first!) }) else { return nil }
         var fields: [String: String] = [:]
         for line in lines[1..<end] {
             guard let colon = line.firstIndex(of: ":") else { continue }

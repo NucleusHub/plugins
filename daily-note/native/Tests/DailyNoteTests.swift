@@ -110,6 +110,16 @@ final class DailyNoteTests: XCTestCase {
         XCTAssertEqual(host.opened, ["new1", "new1"])
     }
 
+    func testTheCardOpensTheDayItIsTappedOnNotTheDayItWasDrawn() {
+        let host = MockHost()
+        let m = math("UTC")
+        var time = at("2026-10-09T23:59:00Z")
+        let card = DailyHomeCard(host: host, clock: { time }, math: m)
+        time = at("2026-10-10T00:01:00Z")
+        card.openToday()
+        XCTAssertEqual(host.created.first?.pluginData["daily-note"]?["date"]?.string, "2026-10-10")
+    }
+
     func testJournalSmartFolderMatchesDailyNotes() throws {
         let registrar = PluginRegistrarProbe()
         let folder = try XCTUnwrap(registrar.journal)
@@ -122,8 +132,8 @@ final class DailyNoteTests: XCTestCase {
         let now = Date()
         let keys = [-6, -5, -3, -2, -1, 0].map { m.key(for: m.day($0, from: now)) }
         let host = MockHost(notes: keys.map { daily($0, words: "A short note about the day with a few words in it") })
-        try snapshot(DailyHomeCard(host: host, now: now).padding(16), name: "daily-note-home")
-        try snapshot(DailyHomeCard(host: MockHost(), now: now).padding(16), name: "daily-note-home-empty")
+        try snapshot(DailyHomeCard(host: host, clock: { now }).padding(16), name: "daily-note-home")
+        try snapshot(DailyHomeCard(host: MockHost(), clock: { now }).padding(16), name: "daily-note-home-empty")
     }
 }
 

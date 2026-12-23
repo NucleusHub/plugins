@@ -146,13 +146,15 @@ struct PersonView: View {
         .accessibilityHint("Following someone shapes your MovieDNA.")
     }
 
+    static func longDate(_ day: String?) -> String? {
+        guard let day, let d = PluginPersonCredit.dateFormat.date(from: day) else { return nil }
+        // Parsed as midnight GMT, so shown in GMT too.
+        return d.formatted(Date.FormatStyle(date: .long, time: .omitted, timeZone: .gmt))
+    }
+
     /// "Born 18 December 1963 in Shawnee, Oklahoma" or "1930 – 2020".
     private func lifeLine(_ person: PluginPerson) -> String? {
-        func date(_ s: String?) -> String? {
-            guard let s, let d = PluginPersonCredit.dateFormat.date(from: s) else { return nil }
-            return d.formatted(date: .long, time: .omitted)
-        }
-        let born = date(person.birthday), died = date(person.deathday)
+        let born = Self.longDate(person.birthday), died = Self.longDate(person.deathday)
         var parts: [String] = []
         if let born, let died {
             parts.append("\(born) – \(died)")

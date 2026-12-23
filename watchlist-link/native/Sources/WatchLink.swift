@@ -104,7 +104,7 @@ struct LibraryTitle: Decodable, Identifiable, Hashable {
             number = try c.decode(Int.self, forKey: .number)
             name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
             episodeCount = try c.decodeIfPresent(Int.self, forKey: .episodeCount) ?? 0
-            watched = try c.decodeIfPresent(Int.self, forKey: .watched) ?? 0
+            watched = min(try c.decodeIfPresent(Int.self, forKey: .watched) ?? 0, episodeCount)
         }
 
         private enum CodingKeys: String, CodingKey { case number, name, episodeCount, watched }

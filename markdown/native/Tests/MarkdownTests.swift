@@ -42,6 +42,13 @@ final class MarkdownTests: XCTestCase {
         XCTAssertEqual(front.body.blocks.first?.text, "Agenda")
     }
 
+    func testDividersAreNotFrontMatter() {
+        let body = NoteBody(blocks: [Block(.divider), Block(text: "Keep me"), Block(.divider), Block(text: "After")])
+        let exported = MarkdownFile.export(title: "", body: body)
+        XCTAssertEqual(MarkdownFile.draft(text: exported, fileName: "a.md").body.blocks.map(\.text), ["", "Keep me", "", "After"])
+        XCTAssertEqual(MarkdownFile.blocks(text: "---\nJust prose\n---", fileName: "a.md").map(\.text).filter { !$0.isEmpty }, ["Just prose"])
+    }
+
     func testTextFilesStayPlain() {
         let draft = MarkdownFile.draft(text: "\n\n# not a heading\n- not a list", fileName: "log.TXT")
         XCTAssertEqual(draft.title, "log")

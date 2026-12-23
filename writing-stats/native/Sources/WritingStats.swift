@@ -84,10 +84,14 @@ public struct WordLedger: Codable, Equatable, Sendable {
     public init() {}
 
     /// Adds today's growth: each note's words over its last count (a new note counts whole). Deleted words don't subtract.
-    public mutating func record(_ current: [String: Int], day: String) {
+    /// `older` are notes made before today: first seen now (sync, out of Trash or vault), they weren't written today.
+    public mutating func record(_ current: [String: Int], day: String, older: Set<String> = []) {
         defer { counts = current }
         guard primed else { primed = true; return }
-        let added = current.reduce(0) { sum, entry in sum + max(0, entry.value - (counts[entry.key] ?? 0)) }
+        let added = current.reduce(0) { sum, entry in
+            if counts[entry.key] == nil, older.contains(entry.key) { return sum }
+            return sum + max(0, entry.value - (counts[entry.key] ?? 0))
+        }
         if added > 0 { days[day, default: 0] += added }
         if days.count > Self.keptDays {
             for old in days.keys.sorted().prefix(days.count - Self.keptDays) { days[old] = nil }

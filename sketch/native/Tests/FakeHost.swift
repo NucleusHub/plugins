@@ -14,6 +14,7 @@ final class FakeHost: NotesHost {
     var updates: [(id: String, title: String?, body: NoteBody?)] = []
     var pluginData: [String: [String: JSONValue?]] = [:]
     var stored: [String: Data] = [:]
+    var failsAttachments = false
 
     init(notes: [PluginNote] = []) { self.notes = notes }
 
@@ -30,6 +31,7 @@ final class FakeHost: NotesHost {
     func updateNote(id: String, title: String?, body: NoteBody?) { updates.append((id, title, body)) }
     func setPluginData(noteID: String, pluginID: String, value: JSONValue?) { pluginData[noteID, default: [:]][pluginID] = value }
     func addAttachment(data: Data, name: String, contentType: String, kind: Attachment.Kind) async throws -> Attachment {
+        if failsAttachments { throw CocoaError(.fileWriteOutOfSpace) }
         let attachment = Attachment(name: name, contentType: contentType, size: data.count, sha256: "", kind: kind)
         stored[attachment.id] = data
         return attachment
