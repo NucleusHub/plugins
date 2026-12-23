@@ -37,6 +37,8 @@ export async function refresh(host, force = false) {
   const print = fingerprint(dna)
   if (!force && !state.loading && loadedAt && Date.now() - loadedAt < MAX_AGE && print === fingerprintOf && !isEmpty(state.feed)) return
   if (!host.hasTMDbKey || state.loading) return
+  // The last picks stay on screen while new ones load.
+  if (isEmpty(state.feed)) Object.assign(state, host.saved?.('discover'))
   state.loading = true
   const taste = dna.enabled ? Taste.fromDNA(dna, host.library) : Taste.fromLibrary(host.library, dna.notInterested)
   try {
@@ -44,6 +46,7 @@ export async function refresh(host, force = false) {
     state.feed = await build(host, taste, genres)
     state.usesDNA = dna.enabled
     state.failed = false
+    host.save?.('discover', { feed: state.feed, usesDNA: state.usesDNA })
     loadedAt = Date.now()
     fingerprintOf = print
   } catch {

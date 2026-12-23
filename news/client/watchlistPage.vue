@@ -12,12 +12,15 @@ const props = defineProps({
 })
 
 const tab = ref('forYou')
-const news = ref(null)
+const news = ref(props.host.saved?.('news') ?? null)
 const loading = ref(false)
 
 async function load(refresh = false) {
   loading.value = true
-  try { news.value = await props.host.news(refresh) } catch { news.value ??= { articles: [], failed: [] } } finally { loading.value = false }
+  try {
+    news.value = await props.host.news(refresh)
+    props.host.save?.('news', news.value)
+  } catch { news.value ??= { articles: [], failed: [] } } finally { loading.value = false }
 }
 onMounted(() => load())
 

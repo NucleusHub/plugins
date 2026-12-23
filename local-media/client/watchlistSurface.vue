@@ -18,21 +18,24 @@ const { t } = useI18n()
 const { profile } = useAuth()
 const isAdmin = computed(() => profile.value?.role === 'admin')
 
-const titles = ref(null)
+// What was there last time shows at once; the server's answer replaces it.
+const titles = ref(props.host.saved?.('local-media:titles') ?? null)
 const problem = ref('')
 async function load() {
   try {
     titles.value = await getTitles()
+    props.host.save?.('local-media:titles', titles.value)
     problem.value = ''
   } catch (err) {
-    // A failed refresh keeps the titles already on screen.
-    if (err.code === 'not_configured') problem.value = 'setup'
-    else if (!titles.value) problem.value = 'failed'
+    problem.value = err.code === 'not_configured' ? 'setup' : 'failed'
   }
 }
 onMounted(load)
 // Coming back to the tab refreshes it quietly.
 onActivated(() => { if (titles.value || problem.value) load() })
+
+// A failed refresh keeps the titles already on screen, with a note.
+const blocked = computed(() => problem.value === 'setup' || (problem.value && !titles.value))
 
 const type = ref('all')
 const sort = ref('title')
@@ -53,7 +56,7 @@ const start = (title) => play({ ...title, host: props.host, item: inWatchlist.va
 
 <template>
   <section class="flex flex-col gap-5">
-    <div v-if="problem" class="flex flex-col items-center gap-3 py-16 text-center">
+    <div v-if="blocked" class="flex flex-col items-center gap-3 py-16 text-center">
       <p class="text-lg font-semibold">{{ t(problem === 'setup' ? 'watchlist.local.notSetUp' : 'watchlist.local.offline') }}</p>
       <p class="max-w-[340px] text-sm text-[var(--wl-text-2)]">
         {{ t(problem === 'failed' ? 'watchlist.local.offlineHint' : isAdmin ? 'watchlist.local.setUpHint' : 'watchlist.local.askAdmin') }}
@@ -64,6 +67,7 @@ const start = (title) => play({ ...title, host: props.host, item: inWatchlist.va
     <p v-else-if="!titles" class="text-center py-16 text-[var(--wl-text-2)]">{{ t('watchlist.state.loading') }}</p>
 
     <template v-else>
+      <p v-if="problem" class="text-sm text-[var(--wl-text-2)]">{{ t('watchlist.local.offline') }}</p>
       <div class="flex flex-wrap items-center gap-2">
         <div class="wl-seg wl-seg-static" role="tablist">
           <button v-for="[key, label] in TYPES" :key="key" type="button" role="tab" :aria-selected="type === key ? 'true' : 'false'" class="wl-seg-item" @click="type = key">{{ t(label) }}</button>
