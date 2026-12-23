@@ -41,12 +41,12 @@ const TYPES = [['all', 'watchlist.type.all'], ['movie', 'watchlist.type.movies']
 const shown = computed(() => browse(titles.value ?? [], { type: type.value, query: query.value, sort: sort.value }))
 const inWatchlist = computed(() => watchlistIndex(props.items))
 
-const openPage = (page, arg) => props.host.open({ type: 'page', plugin: 'local-media', page, arg })
+const openPage = (page, arg, sheet = false) => props.host.open({ type: 'page', plugin: 'local-media', page, arg, sheet })
 function open(title) {
   const item = inWatchlist.value(title)
   if (item) props.host.openItem(item._id)
   else if (title.tmdbId && props.host.hasTMDbKey) props.host.open({ type: 'title', kind: title.type, tmdbID: title.tmdbId })
-  else openPage('title', title.id)
+  else openPage('title', title.id, true)
 }
 const start = (title) => play({ ...title, host: props.host, item: inWatchlist.value(title) }).catch(() => open(title))
 </script>
