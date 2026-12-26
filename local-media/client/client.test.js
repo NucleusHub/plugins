@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { localPlayUrl, parseLocalUrl, episodeToPlay, episodeAfter, resumeAt, clock } from './playback.js'
+import { localPlayUrl, parseLocalUrl, episodeToPlay, episodeAfter, resumeAt, clock, samePlace, trackRows } from './playback.js'
 import { watchlistIndex, browse } from './library.js'
 
 const episodes = [{ season: 1, episode: 1 }, { season: 1, episode: 2 }, { season: 2, episode: 1 }, { season: 0, episode: 1 }]
@@ -57,4 +57,19 @@ test('browsing filters by type, searches both titles and sorts', () => {
   assert.deepEqual(names({ type: 'show' }), ['Loki'])
   assert.deepEqual(names({ query: ' pelisky ' }), ['Cosy Dens'])
   assert.deepEqual(names({ sort: 'added' }), ['Saw 2', 'Saw 10', 'Loki', 'Cosy Dens'])
+})
+
+test('keeps the moment when switching between versions of different speed', () => {
+  assert.equal(samePlace(3795, 7590, 7280), 3640)
+  // Not the same cut at all, so the clock is the better guess.
+  assert.equal(samePlace(100, 1000, 7280), 100)
+  assert.equal(samePlace(100, 0, 7280), 100)
+})
+
+test('names tracks by language and adds details only to tell two apart', () => {
+  const rows = trackRows([
+    { language: 'cs', title: '224kbps', version: 'CZ' }, { language: 'en', title: '', version: 'EN' },
+    { language: 'en', title: 'Commentary', version: 'EN' }, { language: null, title: '', version: '' },
+  ], { locale: 'en-US', unknown: '?' })
+  assert.deepEqual(rows.map((r) => [r.label, r.detail]), [['Czech', ''], ['English', 'EN'], ['English', 'EN · Commentary'], ['?', '']])
 })

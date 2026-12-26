@@ -5,6 +5,7 @@ play. The Watchlist server passes the video through, so clients never see Jellyf
 
 - A **Library** tab lists everything on the server, in the watchlist or not.
 - A title's page plays its file, and its poster opens it (or asks, see Settings → Open on click).
+- The player's Audio and subtitles menu lists every track, including those of other versions of a film. The picked languages apply to whatever plays next.
 - Progress is saved on watchlist titles. Anything else plays without saving a place.
 
 ## Setup
@@ -55,7 +56,8 @@ Under `/api/watchlist/x/local-media`, with the usual Watchlist auth unless noted
 | GET `/titles/:id` | the same plus `overview` and `episodes: [{ season, episode, title, duration }]` (null for a movie) |
 | GET `/titles/:id/poster` | the image |
 | GET `/match?type&tmdbId&title&year` | `{ available, id, episodes }`: is this title on the server? |
-| POST `/titles/:id/play` | shows send `{ season, episode }`; `player: 'apple'` allows HEVC and Dolby audio. `{ url, kind: file or hls, duration }`; `url` is signed and needs no auth |
+| POST `/titles/:id/play` | shows send `{ season, episode }`; `player: 'apple'` allows HEVC and Dolby audio. `tracks` picks by `languages: { audio, subtitles }` or by `source`, `audio` and `subtitle` (`null` is off). `{ url, kind: file or hls, duration, tracks, subtitlesUrl }`; `url` is signed and needs no auth |
+| GET `/stream/:token/subtitles/:index` | `subtitlesUrl` + a text subtitle's index: WebVTT. Subtitles with `burn` are drawn into the video instead |
 | `/admin`, `/browse`, `/folders`, `/scan` | admin only: the connection and its folders |
 
 `hls.js` comes from the Watchlist client's `package.json`, since plugins have no dependencies of their own.

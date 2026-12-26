@@ -17,7 +17,8 @@ async function call(path, { method = 'GET', query, body } = {}) {
 export const getTitles = () => call('/titles')
 export const getTitle = (id) => call(`/titles/${id}`)
 export const findTitle = ({ type, tmdbId, title, year }) => call('/match', { query: { type, tmdbId, title, year } })
-export const startPlayback = (id, episode) => call(`/titles/${id}/play`, { method: 'POST', body: episode ?? {} })
+export const startPlayback = (id, episode, tracks) =>
+  call(`/titles/${id}/play`, { method: 'POST', body: { season: episode?.season, episode: episode?.episode, tracks } })
 export const posterUrl = (t) => (t.poster ? `${BASE}/titles/${t.id}/poster?v=${t.poster}` : '')
 
 // Admin only.

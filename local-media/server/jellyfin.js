@@ -1,5 +1,5 @@
 import JellyfinConfig from './JellyfinConfig.js'
-import { APPLE_PROFILE, DEVICE_PROFILE, findMatch, pathsOverlap, toEpisodes, toLibrary, transcodeQuery } from './logic.js'
+import { APPLE_PROFILE, DEVICE_PROFILE, findMatch, pathsOverlap, pickTracks, toEpisodes, toLibrary, toVersions, transcodeQuery } from './logic.js'
 
 const TIMEOUT_MS = 10_000
 const LIBRARY_TTL_MS = 60_000
@@ -195,18 +195,38 @@ export async function overviewOf(config, id) {
   return res?.Items?.[0]?.Overview ?? ''
 }
 
-// How to stream one file: as is when the device can play it, otherwise converted to HLS.
-export async function preparePlayback(config, id, profileId, apple = false) {
+// How to stream one title: as is when the device can play it, otherwise converted to HLS. `wanted` picks its tracks.
+export async function preparePlayback(config, id, profileId, { apple = false, wanted } = {}) {
   const deviceId = `watchlist-${profileId}`
-  const info = await call(config, `/Items/${id}/PlaybackInfo`, {
-    method: 'POST', query: { userId: config.userId }, body: { DeviceProfile: apple ? APPLE_PROFILE : DEVICE_PROFILE }, deviceId,
+  const path = `/Items/${id}/PlaybackInfo`
+  const versions = toVersions((await call(config, path, { query: { userId: config.userId }, deviceId }))?.MediaSources)
+  if (!versions.length) throw new JellyfinError('not_playable')
+  const { version, audio, subtitles } = pickTracks(versions, wanted)
+  const info = await call(config, path, {
+    method: 'POST',
+    query: { userId: config.userId },
+    body: {
+      DeviceProfile: apple ? APPLE_PROFILE : DEVICE_PROFILE,
+      MediaSourceId: version.id,
+      ...(audio ? { AudioStreamIndex: audio.index } : {}),
+      // Text subtitles are loaded on their own; -1 stops Jellyfin from drawing its own pick into the video.
+      SubtitleStreamIndex: subtitles?.burn ? subtitles.index : -1,
+    },
+    deviceId,
   })
-  const source = info?.MediaSources?.[0]
+  const source = info?.MediaSources?.find((s) => s.Id === version.id)
   if (!source) throw new JellyfinError('not_playable')
-  const base = { id, source: source.Id, duration: Math.round((source.RunTimeTicks ?? 0) / 1e7) }
-  if (source.SupportsDirectPlay) return { ...base, kind: 'file' }
+  const playback = {
+    id, source: source.Id, duration: Math.round((source.RunTimeTicks ?? 0) / 1e7),
+    tracks: {
+      audio: versions.flatMap((v) => v.audio.map(({ isDefault, ...track }) => ({ ...track, source: v.id, version: versions.length > 1 ? v.name : '' }))),
+      subtitles: version.subtitles,
+      selected: { source: version.id, audio: audio?.index ?? null, subtitle: subtitles?.index ?? null },
+    },
+  }
+  if (source.SupportsDirectPlay && !subtitles?.burn) return { ...playback, kind: 'file' }
   if (!source.TranscodingUrl) throw new JellyfinError('not_playable')
-  return { ...base, kind: 'hls', query: transcodeQuery(source.TranscodingUrl) }
+  return { ...playback, kind: 'hls', query: transcodeQuery(source.TranscodingUrl) }
 }
 
 // No timeout here: a film streams for as long as it's watched.

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  normalizeUrl, toLibrary, findMatch, toEpisodes, pathsOverlap, rewritePlaylist, transcodeQuery, segmentParams, HLS_FILE,
+  normalizeUrl, toLibrary, findMatch, toEpisodes, pathsOverlap, rewritePlaylist, transcodeQuery, segmentParams, HLS_FILE, languageOf, toVersions, pickTracks,
 } from './logic.js'
 
 const library = toLibrary([
@@ -54,4 +54,31 @@ test('the proxy lets through only stream files and numeric segment params', () =
   for (const good of ['hls1/main/12.ts', 'hls1/main/-1.mp4', 'hls1/main/12.mp4']) assert.ok(HLS_FILE.test(good))
   for (const bad of ['../Items', 'hls1/main/../../x.ts', 'main.m3u8/x', 'hls1/main/a.ts', 'hls1/main/-2.mp4']) assert.equal(HLS_FILE.test(bad), false)
   assert.equal(String(segmentParams({ runtimeTicks: '5', actualSegmentLengthTicks: '1&x=2', videoCodec: 'x' })), 'runtimeTicks=5')
+})
+
+const versions = toVersions([
+  { Id: 'cz', Name: 'CZ', DefaultAudioStreamIndex: 1, MediaStreams: [{ Type: 'Video', Index: 0 }, { Type: 'Audio', Index: 1, Language: 'cze' }] },
+  { Id: 'en', Name: 'EN', DefaultAudioStreamIndex: 2, MediaStreams: [
+    { Type: 'Audio', Index: 1, Language: 'ger' }, { Type: 'Audio', Index: 2, Language: 'eng' },
+    { Type: 'Subtitle', Index: 3, Language: 'cze', IsTextSubtitleStream: true, IsForced: true },
+    { Type: 'Subtitle', Index: 4, Language: 'ces', IsTextSubtitleStream: true },
+    { Type: 'Subtitle', Index: 5, Language: 'eng', IsTextSubtitleStream: false },
+  ] },
+])
+const picked = (wanted) => { const p = pickTracks(versions, wanted); return [p.version.id, p.audio?.index ?? null, p.subtitles?.index ?? null] }
+
+test('reads language codes of every kind', () => {
+  for (const code of ['cze', 'ces', 'cs']) assert.equal(languageOf(code), 'cs')
+  for (const none of ['und', '', null, undefined, 'x!', {}]) assert.equal(languageOf(none), null)
+})
+
+test('picks tracks by number, then language, then the default', () => {
+  assert.deepEqual(picked(), ['cz', 1, null])
+  assert.deepEqual(picked({ languages: { audio: 'en', subtitles: 'cs' } }), ['en', 2, 4])
+  assert.deepEqual(picked({ source: 'en', audio: 1, subtitle: null, languages: { subtitles: 'cs' } }), ['en', 1, null])
+  assert.deepEqual(picked({ source: 'en', audio: 2, subtitle: 5 }), ['en', 2, 5])
+  // Picture subtitles only when asked for; a language nobody has changes nothing.
+  assert.deepEqual(picked({ languages: { audio: 'en', subtitles: 'en' } }), ['en', 2, null])
+  assert.deepEqual(picked({ languages: { audio: 'fr' } }), ['cz', 1, null])
+  assert.equal(pickTracks(toVersions([{ Id: 'silent', MediaStreams: [] }])).audio, null)
 })

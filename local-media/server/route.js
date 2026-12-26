@@ -8,7 +8,7 @@ import {
   JellyfinError, addFolder, browse, connect, disconnect, episodesOf, findLocal, getTitle, listTitles, loadConfig, openStream, overviewOf, preparePlayback,
   removeFolder, scan, status,
 } from './jellyfin.js'
-import { HLS_FILE, normalizeUrl, rewritePlaylist, segmentParams } from './logic.js'
+import { HLS_FILE, languageOf, normalizeUrl, rewritePlaylist, segmentParams } from './logic.js'
 
 const TYPES = ['movie', 'show']
 const STREAM_TTL = '12h'
@@ -33,7 +33,7 @@ const router = Router()
 async function readToken(req, kind) {
   try {
     const claims = jwt.verify(req.params.token, await streamSecret(), { audience: AUDIENCE, algorithms: ['HS256'] })
-    return claims.kind === kind ? claims : null
+    return !kind || claims.kind === kind ? claims : null
   } catch {
     return null
   }
@@ -83,6 +83,29 @@ router.get('/stream/:token/hls/*file', handle(async (req, res) => {
   await forward(req, res, `/Videos/${claims.id}/${file}`, query)
 }))
 
+// Reading subtitles out of a big file can take minutes, and proxies give up on a silent connection long before that.
+const SUBTITLE_PING_MS = 15_000
+
+router.get('/stream/:token/subtitles/:index', handle(async (req, res) => {
+  const claims = await readToken(req)
+  if (!claims) return res.status(401).json({ error: 'Link expired' })
+  if (!/^\d{1,4}$/.test(req.params.index)) return res.status(404).json({ error: 'Not found' })
+  const abort = new AbortController()
+  res.on('close', () => abort.abort())
+  res.type('text/vtt').set('X-Accel-Buffering', 'no').set('Cache-Control', 'private, no-store')
+  const ping = setInterval(() => res.write(res.headersSent ? 'NOTE\n\n' : 'WEBVTT\n\n'), SUBTITLE_PING_MS)
+  try {
+    const upstream = await openStream(`/Videos/${claims.id}/${claims.source}/Subtitles/${req.params.index}/0/Stream.vtt`, '', { signal: abort.signal })
+    if (!upstream.ok) throw new JellyfinError(upstream.status === 404 ? 'not_found' : 'refused', upstream.status === 404 ? 404 : 502)
+    const text = (await upstream.text()).replace(/^\uFEFF/, '')
+    res.end(res.headersSent ? text.replace(/^WEBVTT[^\n]*\n/, '') : text)
+  } catch (err) {
+    if (!abort.signal.aborted) throw err instanceof JellyfinError ? err : new JellyfinError('unreachable')
+  } finally {
+    clearInterval(ping)
+  }
+}))
+
 router.use(requireAuth)
 
 function requireAdmin(req, res, next) {
@@ -117,16 +140,25 @@ router.get('/titles/:id/poster', handle(async (req, res) => {
   await forward(req, res, `/Items/${title.id}/Images/Primary`, new URLSearchParams({ fillWidth: '360', quality: '85', tag: title.poster }), 'private, max-age=604800')
 }))
 
+// { source, audio, subtitle } for exact tracks (subtitle null = off), { languages: { audio, subtitles } } for whatever fits.
+function wantedTracks(value) {
+  const { source, audio, subtitle, languages } = value && typeof value === 'object' ? value : {}
+  return {
+    source, audio, subtitle: subtitle === null || Number.isInteger(subtitle) ? subtitle : undefined,
+    languages: { audio: languageOf(languages?.audio), subtitles: languageOf(languages?.subtitles) },
+  }
+}
+
 router.post('/titles/:id/play', handle(async (req, res) => {
   const { config, title } = await getTitle(req.params.id)
   const episodes = await episodesOf(config, title)
-  const { season, episode, player } = req.body ?? {}
+  const { season, episode, player, tracks: wanted } = req.body ?? {}
   const file = episodes ? episodes.find((e) => e.season === season && e.episode === episode) : title
   if (!file) return res.status(404).json({ error: 'Not found' })
-  const { duration, ...claims } = await preparePlayback(config, file.id, req.profile.profileId, player === 'apple')
+  const { duration, tracks, ...claims } = await preparePlayback(config, file.id, req.profile.profileId, { apple: player === 'apple', wanted: wantedTracks(wanted) })
   const token = jwt.sign(claims, await streamSecret(), { audience: AUDIENCE, expiresIn: STREAM_TTL, algorithm: 'HS256' })
-  const path = claims.kind === 'file' ? 'file' : 'hls/master.m3u8'
-  res.json({ url: `${BASE}/stream/${token}/${path}`, kind: claims.kind, duration })
+  const stream = `${BASE}/stream/${token}`
+  res.json({ url: `${stream}/${claims.kind === 'file' ? 'file' : 'hls/master.m3u8'}`, kind: claims.kind, duration, tracks, subtitlesUrl: `${stream}/subtitles/` })
 }))
 
 router.use(requireAdmin)

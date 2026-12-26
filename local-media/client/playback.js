@@ -37,12 +37,30 @@ export function episodeAfter(ep, episodes) {
   return i === -1 ? null : episodes[i + 1] ?? null
 }
 
+// The same moment in another version of a film: a Czech TV copy runs 4% faster than the original.
+export const samePlace = (position, from, to) => (from > 0 && to > 0 && Math.abs(from - to) / from < 0.1 ? (position * to) / from : position)
+
+// Tracks as menu rows; the details only show when the language alone doesn't tell two apart.
+export function trackRows(tracks, { locale, unknown }) {
+  const name = (t) => {
+    if (!t.language) return t.version || t.title || unknown
+    const label = new Intl.DisplayNames(locale, { type: 'language' }).of(t.language)
+    return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1)
+  }
+  const names = tracks.map(name)
+  return tracks.map((track, i) => {
+    const alone = names.indexOf(names[i]) === names.lastIndexOf(names[i])
+    const detail = alone ? '' : [track.version, track.title].filter((d) => d && d !== names[i]).join(' · ')
+    return { track, label: names[i], detail }
+  })
+}
+
 // Seconds to resume from when the saved time belongs to this file; the last moments start over.
-export function resumeAt(item, ep) {
+export function resumeAt(item, ep, duration) {
   const p = item?.playback
   const saved = parseLocalUrl(p?.url)
   if (!saved || !sameEpisode(saved, ep ?? {})) return 0
-  return p.position < p.duration * 0.95 ? p.position : 0
+  return p.position < p.duration * 0.95 ? samePlace(p.position, p.duration, duration) : 0
 }
 
 export function clock(seconds) {
