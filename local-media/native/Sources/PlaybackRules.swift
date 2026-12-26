@@ -19,9 +19,14 @@ enum PlaybackRules {
     }
 
     /// Seconds to resume from when the saved time belongs to this file; the last moments start over.
-    static func resumeAt(_ progress: PluginProgress?, _ episode: LocalEpisode?) -> Double {
+    static func resumeAt(_ progress: PluginProgress?, _ episode: LocalEpisode?, duration: Double = 0) -> Double {
         guard let resume = progress?.resume, progress?.episode == episode?.id, resume.position < resume.duration * finished else { return 0 }
-        return resume.position
+        return samePlace(resume.position, from: resume.duration, to: duration)
+    }
+
+    /// The same moment in another version of a film: a Czech TV copy runs 4% faster than the original.
+    static func samePlace(_ position: Double, from: Double, to: Double) -> Double {
+        from > 0 && to > 0 && abs(from - to) / from < 0.1 ? position * to / from : position
     }
 
     static func clock(_ seconds: Double) -> String {

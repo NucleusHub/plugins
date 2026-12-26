@@ -46,6 +46,10 @@ struct LocalStream: Decodable, Sendable {
     /// A signed path on the server, good for half a day without signing in.
     let url: String
     let duration: Double?
+    /// Nil from a server without track choice.
+    let tracks: LocalTracks?
+    /// Followed by a subtitle's number, gives it as WebVTT.
+    let subtitlesUrl: String?
 }
 
 /// The plugin's own routes on the person's server.
@@ -64,10 +68,18 @@ struct LocalAPI {
         return try await get("/match", query)
     }
 
-    func play(_ id: String, _ episode: PluginTitle.Episode?) async throws -> LocalStream {
-        struct Request: Encodable { let season: Int?, episode: Int?, player = "apple" }
-        let body = try JSONEncoder().encode(Request(season: episode?.season, episode: episode?.episode))
+    func play(_ id: String, _ episode: PluginTitle.Episode?, tracks: TrackRequest) async throws -> LocalStream {
+        struct Request: Encodable { let season: Int?, episode: Int?, tracks: TrackRequest, player = "apple" }
+        let body = try JSONEncoder().encode(Request(season: episode?.season, episode: episode?.episode, tracks: tracks))
         return try JSONDecoder().decode(LocalStream.self, from: await call("/titles/\(id)/play", method: "POST", body: body))
+    }
+
+    /// The signed address is the permission. The server keeps the connection alive while it digs the text out of the file.
+    func captions(_ stream: LocalStream, _ index: Int) async throws -> Captions {
+        guard let path = stream.subtitlesUrl, let url = URL(string: path + String(index), relativeTo: host.serverURL) else { throw URLError(.badURL) }
+        let (data, response) = try await URLSession.shared.data(from: url)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return Captions(vtt: String(decoding: data, as: UTF8.self))
     }
 
     private func get<T: Decodable>(_ path: String, _ query: [String: String] = [:]) async throws -> T {
